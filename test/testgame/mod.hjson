@@ -1,0 +1,8 @@
+name: "hotreload-testgame"
+displayName: "HotReload Test In-Game"
+author: "yancat"
+description: "Test helper for in-game save and resume."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testgame.TestGame"

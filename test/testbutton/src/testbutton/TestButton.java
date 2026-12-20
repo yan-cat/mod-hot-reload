@@ -39,7 +39,7 @@ public class TestButton extends Mod{
                             int next = Integer.parseInt(System.getProperty("hotreload.test.button.phase", "0")) + 1;
                             System.setProperty("hotreload.test.button.phase", String.valueOf(next));
                             Log.info("[hotreload-testbutton] Clicking the reload button in the mods dialog...");
-                            ((TextButton)element).getClickListener().clicked(null, 0f, 0f);
+                            element.fireClick();
                             return;
                         }
                     }

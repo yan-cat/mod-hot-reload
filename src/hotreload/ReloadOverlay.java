@@ -76,6 +76,8 @@ public class ReloadOverlay implements ApplicationListener, LogHandler{
     private int logCount;
     private boolean done;
     private long doneAt;
+    private long resumeWaitStart;
+    private boolean waitedForResume;
     private boolean removing;
     private boolean disposed;
 
@@ -111,6 +113,7 @@ public class ReloadOverlay implements ApplicationListener, LogHandler{
         putStep("content", "hotreload.step.content", "Loading content...");
         putStep("mod", "hotreload.step.mod", "Loading mod resources...");
         putStep("resource", "hotreload.step.resource", "Loading game resources...");
+        putStep("resume", "hotreload.step.resume", "Restoring saved game...");
         putStep("done", "hotreload.screen.done", "Reload complete");
 
         logoTexture = new Texture(Core.files.internal("sprites/logo.png"));
@@ -269,16 +272,35 @@ public class ReloadOverlay implements ApplicationListener, LogHandler{
         if(width <= 0f || height <= 0f) return;
 
         boolean finished = isFinished();
+        boolean resumePending = "1".equals(System.getProperty("hotreload.resume.pending"));
         String step;
         float target;
 
         if(finished){
-            if(!done){
-                done = true;
-                doneAt = System.nanoTime();
+            if(resumePending){
+                if(resumeWaitStart == 0){
+                    resumeWaitStart = System.nanoTime();
+                }
+                //Safety valve: never leave the reload screen covering the game forever if the
+                //resume request was lost.
+                if(System.nanoTime() - resumeWaitStart > 30_000_000_000L){
+                    System.clearProperty("hotreload.resume.pending");
+                    resumePending = false;
+                }
+                waitedForResume = true;
+                step = step("resume");
+                target = 1f;
+            }else{
+                if(!done){
+                    done = true;
+                    //When a saved game is being restored, the overlay already stayed visible for
+                    //the whole load; hide it as soon as the map is ready instead of holding the
+                    //completion screen again.
+                    doneAt = waitedForResume ? System.nanoTime() - HOLD_NANOS : System.nanoTime();
+                }
+                step = step("done");
+                target = 1f;
             }
-            step = step("done");
-            target = 1f;
         }else{
             float assetProgress = 0f;
             AssetDescriptor current = null;

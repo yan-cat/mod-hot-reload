@@ -82,3 +82,13 @@ cp "$ROOT/test/testjs/scripts/main.js" "$OUT/testjs/classes/scripts/"
 (cd "$OUT/testjs/classes" && jar cf "$OUT/hotreload-testjs.jar" .)
 
 echo "Built $OUT/hotreload-testjs.jar"
+
+rm -rf "$OUT/testgame"
+mkdir -p "$OUT/testgame/classes"
+
+mapfile -t SOURCES < <(find "$ROOT/test/testgame/src" -name '*.java' | sort)
+javac --release 8 -encoding UTF-8 -cp "$CLASSES" -d "$OUT/testgame/classes" "${SOURCES[@]}"
+cp "$ROOT/test/testgame/mod.hjson" "$OUT/testgame/classes/"
+(cd "$OUT/testgame/classes" && jar cf "$OUT/hotreload-testgame.jar" .)
+
+echo "Built $OUT/hotreload-testgame.jar"

@@ -17,6 +17,19 @@ public class HotReloadMod extends Mod{
             .size(180f, 64f);
 
         HotReloader.interceptModsDialog(Vars.ui.mods);
+
+        if(!Vars.mobile && Vars.ui.paused != null){
+            //PausedDialog calls rebuild() from its own shown listener; append ours after it so
+            //the button survives every time the pause menu is reopened.
+            Vars.ui.paused.shown(() -> {
+                Vars.ui.paused.cont.row();
+                Vars.ui.paused.cont.button(Core.bundle.get("hotreload.reload", "Reload All Mods"), Icon.refresh, HotReloader::requestReload)
+                    .colspan(2).width(450f).height(55f).pad(5f)
+                    .visible(() -> !Vars.net.active() && !Vars.state.isEditor());
+            });
+        }
+
+        HotReloader.scheduleResume();
         HotReloader.checkAutoTest();
     }
 }

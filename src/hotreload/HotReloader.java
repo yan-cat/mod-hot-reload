@@ -2,6 +2,7 @@ package hotreload;
 
 import arc.Core;
 import arc.Events;
+import arc.files.Fi;
 import arc.input.InputProcessor;
 import arc.scene.event.EventListener;
 import arc.struct.Seq;
@@ -9,7 +10,11 @@ import arc.util.Log;
 import arc.util.Time;
 import arc.util.Timer;
 import mindustry.Vars;
+import mindustry.game.Saves;
+import mindustry.io.SaveIO;
 import mindustry.mod.Mods;
+import mindustry.type.Planet;
+import mindustry.type.Sector;
 import mindustry.ui.dialogs.ModsDialog;
 
 import java.io.File;
@@ -57,6 +62,11 @@ public class HotReloader{
         "mindustry.graphics.Shaders",
         "mindustry.audio.SoundPriority"
     };
+    private static final String RESUME_PENDING = "hotreload.resume.pending";
+    private static final String RESUME_TYPE = "hotreload.resume.type";
+    private static final String RESUME_SAVE = "hotreload.resume.save";
+    private static final String RESUME_PLANET = "hotreload.resume.planet";
+    private static final String RESUME_SECTOR = "hotreload.resume.sector";
 
     private static boolean reloading;
 
@@ -171,8 +181,8 @@ public class HotReloader{
             warn("@hotreload.unsupported");
             return;
         }
-        if(Vars.state == null || !Vars.state.isMenu()){
-            warn("@hotreload.onlymenu");
+        if(Vars.state == null || (!Vars.state.isMenu() && !canReloadInGame())){
+            warn("@hotreload.onlylocal");
             return;
         }
         if(reloading) return;
@@ -188,7 +198,7 @@ public class HotReloader{
                 reloading = false;
                 Log.err("[hotreload] Failed to reload mods.", t);
                 try{
-                    if(Vars.ui != null && Vars.state != null && Vars.state.isMenu()){
+                    if(Vars.ui != null){
                         Vars.ui.showErrorMessage(Core.bundle.get("hotreload.failed", "Failed to reload mods."));
                     }
                 }catch(Throwable ignored){
@@ -197,9 +207,163 @@ public class HotReloader{
         });
     }
 
+    private static boolean canReloadInGame(){
+        return Vars.state != null && Vars.state.isGame() && !Vars.state.isEditor()
+            && (Vars.net == null || !Vars.net.active());
+    }
+
+    private static void prepareResumeState(boolean inMenu){
+        clearResumeState();
+        if(inMenu) return;
+
+        if(Vars.state.isCampaign() && Vars.state.rules.sector != null){
+            Sector sector = Vars.state.rules.sector;
+            Vars.control.saves.saveSector(sector);
+            System.setProperty(RESUME_TYPE, "sector");
+            System.setProperty(RESUME_PLANET, sector.planet.name);
+            System.setProperty(RESUME_SECTOR, String.valueOf(sector.id));
+            Log.info("[hotreload] Saved sector @:@ for resume.", sector.planet.name, sector.id);
+        }else{
+            Fi file = Vars.tmpDirectory.child("hotreload-resume." + Vars.saveExtension);
+            if(file.parent() != null){
+                file.parent().mkdirs();
+            }
+            SaveIO.save(file);
+            System.setProperty(RESUME_TYPE, "map");
+            System.setProperty(RESUME_SAVE, file.absolutePath());
+            Log.info("[hotreload] Saved map state for resume: @", file.absolutePath());
+        }
+        System.setProperty(RESUME_PENDING, "1");
+    }
+
+    private static void clearResumeState(){
+        System.clearProperty(RESUME_PENDING);
+        System.clearProperty(RESUME_TYPE);
+        System.clearProperty(RESUME_SAVE);
+        System.clearProperty(RESUME_PLANET);
+        System.clearProperty(RESUME_SECTOR);
+    }
+
+    /** Called from the new game instance's Mod.init(). */
+    public static void scheduleResume(){
+        if(!"1".equals(System.getProperty(RESUME_PENDING))) return;
+        Events.on(mindustry.game.EventType.ClientLoadEvent.class, e -> Core.app.post(HotReloader::resumeGame));
+    }
+
+    private static void resumeGame(){
+        if(!"1".equals(System.getProperty(RESUME_PENDING))) return;
+
+        String type = System.getProperty(RESUME_TYPE, "");
+        boolean started = false;
+        try{
+            if("sector".equals(type)){
+                String planetName = System.getProperty(RESUME_PLANET);
+                String sectorId = System.getProperty(RESUME_SECTOR);
+                int id = Integer.parseInt(sectorId == null ? "-1" : sectorId);
+                Planet planet = planetName == null ? null : Vars.content.planet(planetName);
+                Sector sector = null;
+                if(planet != null){
+                    for(Sector candidate : planet.sectors){
+                        if(candidate.id == id){
+                            sector = candidate;
+                            break;
+                        }
+                    }
+                }
+                if(sector == null){
+                    throw new IllegalStateException("Sector " + planetName + ":" + id + " was not found after reload.");
+                }
+                if(sector.save == null){
+                    for(Saves.SaveSlot slot : Vars.control.saves.getSaveSlots()){
+                        Sector slotSector = slot.getSector();
+                        if(slotSector != null && slotSector.planet != null
+                            && planetName.equals(slotSector.planet.name) && slotSector.id == id){
+                            sector.save = slot;
+                            break;
+                        }
+                    }
+                }
+                if(sector.save == null){
+                    Fi expected = Vars.control.saves.getSectorFile(sector);
+                    if(expected.exists()){
+                        Saves.SaveSlot slot = Vars.control.saves.new SaveSlot(expected);
+                        slot.meta = SaveIO.getMeta(expected);
+                        sector.save = slot;
+                    }
+                }
+                if(sector.save == null){
+                    throw new IllegalStateException("Sector save is missing after reload.");
+                }
+
+                Log.info("[hotreload] Restoring sector @:@...", planetName, id);
+                Vars.control.playSector(sector);
+                started = true;
+            }else if("map".equals(type)){
+                String savePath = System.getProperty(RESUME_SAVE);
+                if(savePath == null || savePath.isEmpty()){
+                    throw new IllegalStateException("Map cache path is missing.");
+                }
+                Fi file = Core.files.absolute(savePath);
+                if(!file.exists()){
+                    throw new IllegalStateException("Map cache file is missing: " + savePath);
+                }
+                Saves.SaveSlot slot = Vars.control.saves.new SaveSlot(file);
+                slot.meta = SaveIO.getMeta(file);
+                Log.info("[hotreload] Restoring map from @...", savePath);
+                Vars.ui.load.runLoadSave(slot);
+                started = true;
+            }else{
+                throw new IllegalStateException("Unknown resume type: " + type);
+            }
+        }catch(Throwable t){
+            Log.err("[hotreload] Could not restore the saved game.", t);
+        }
+
+        if(!started){
+            finishResume(false);
+            return;
+        }
+        waitForResumeLoad();
+    }
+
+    private static void waitForResumeLoad(){
+        Core.app.addListener(new arc.ApplicationListener(){
+            int frames;
+            boolean finished;
+
+            @Override
+            public void update(){
+                if(finished) return;
+                frames++;
+                boolean loaded = Vars.state != null && Vars.state.isGame()
+                    && (Vars.ui == null || !Vars.ui.loadfrag.shown());
+                if(loaded || frames > 1800){
+                    finished = true;
+                    Core.app.removeListener(this);
+                    finishResume(loaded);
+                }
+            }
+        });
+    }
+
+    private static void finishResume(boolean success){
+        clearResumeState();
+        if(success){
+            Log.info("[hotreload] Game state restored.");
+        }else{
+            Log.err("[hotreload] Failed to restore the saved game after reload.");
+            try{
+                if(Vars.ui != null){
+                    Vars.ui.showErrorMessage(Core.bundle.get("hotreload.resume.failed", "Failed to restore the saved game after reload."));
+                }
+            }catch(Throwable ignored){
+            }
+        }
+    }
+
     private static void reload() throws Exception{
-        if(Vars.state == null || !Vars.state.isMenu()){
-            throw new IllegalStateException("Mods can only be reloaded in the main menu.");
+        if(Vars.state == null || (!Vars.state.isMenu() && !canReloadInGame())){
+            throw new IllegalStateException("Mods can only be reloaded in the main menu or local singleplayer.");
         }
 
         //The overlay class is loaded lazily after the old mod class loader has been closed;
@@ -224,6 +388,8 @@ public class HotReloader{
         }
 
         String[] args = readArgs(oldLauncher);
+        boolean inMenu = Vars.state.isMenu();
+        prepareResumeState(inMenu);
         //The new game instance reloads settings from disk, so persist toggles made in the
         //mods dialog before tearing the old instance down.
         try{
@@ -256,6 +422,7 @@ public class HotReloader{
                 Log.err("[hotreload] Error disposing a listener.", t);
             }
         }
+        stopOldBackgroundThreads();
 
         //Mod icons are standalone textures; close class loaders so jars are released.
         if(Vars.mods != null){
@@ -367,6 +534,41 @@ public class HotReloader{
         //separate pending queue and are left untouched.
         clearExecutedRunnables(actualApp);
         Log.info("[hotreload] Reload initiated.");
+    }
+
+    /** Old Control.dispose() does not stop these daemon threads, and they would otherwise
+     * keep touching the old Vars fields after those fields are cleared. */
+    private static void stopOldBackgroundThreads(){
+        stopWithPrivateMethod(Vars.pathfinder);
+        stopWithPrivateMethod(Vars.controlPath);
+        try{
+            if(Vars.control != null && Vars.control.sound != null){
+                Field field = Vars.control.sound.getClass().getDeclaredField("ambientThread");
+                field.setAccessible(true);
+                Object thread = field.get(Vars.control.sound);
+                if(thread instanceof Thread){
+                    try{
+                        Field running = thread.getClass().getDeclaredField("running");
+                        running.setAccessible(true);
+                        running.setBoolean(thread, false);
+                    }catch(Throwable ignored){
+                    }
+                    ((Thread)thread).interrupt();
+                    field.set(Vars.control.sound, null);
+                }
+            }
+        }catch(Throwable ignored){
+        }
+    }
+
+    private static void stopWithPrivateMethod(Object target){
+        if(target == null) return;
+        try{
+            Method method = target.getClass().getDeclaredMethod("stop");
+            method.setAccessible(true);
+            method.invoke(target);
+        }catch(Throwable ignored){
+        }
     }
 
     private static arc.Application unwrapApplication(arc.Application app){
