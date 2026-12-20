@@ -32,6 +32,7 @@
 - 重载画面依赖游戏的 `sprites/logo.png` 和 `fonts/font.woff`；如果未来版本改路径导致画面创建失败，会退回游戏原本的加载画面，不影响重载本身。
 - Mod 如果自己启动了非守护线程、加载了 native 库、注册了 JVM shutdown hook，或持有无法由 `dispose()`/`DisposeEvent` 清理的外部资源，这些资源可能残留。
 - Steam 版：旧实现重载时会再次走 `DesktopLauncher` 的 Steam 初始化并触发 `SteamAPI.restartAppIfNecessary()` 的退出路径，表现为点重载直接退出。现在会跳过新实例的 Steam 初始化/重启检查，保留旧 Steam 会话，再把新实例的 Steam 辅助对象挂回去。Steam 分发版还会把游戏类放在独立的 `URLClassLoader` 里加载，共享层父加载器已改为取当前 `arc.*` 的类加载器，避免出现第二份 `arc.ApplicationListener` 和 `steamworks` native 包装类。已在 Steam 160.8 实机确认可以正常重载。
+- MindustryX：只对单 jar 桌面版做了防崩溃兼容，`mindustry.*` 和 `mindustryX.*` 会一起重新加载，避免新版 `Mods.load` 调用到仍引用旧 `Vars` 的旧 `mindustryX` 类。已验证 X39 桌面版重载后不再崩溃；MDTX 自身功能在重载后是否完全正常未验证，Loader 版也未处理。
 
 ## 构建
 
@@ -76,5 +77,6 @@
 - 在战役 sector（Serpulo / groundZero，sector 170）里做同样的测试：重载后自动 `playSector`，sector、波次、建筑和玩家坐标全部恢复。
 - 上述两个游戏内测试都确认：恢复期间 `ReloadOverlay` 仍在游戏画面之上，地图恢复完成后重载画面已经移除；测试结束后没有残留游戏进程。
 - 主菜单模组对话框的重载流程做回归测试通过（按钮点击、连续重载、自动退出）。
+- MindustryX 2026.12.X39 单 jar 桌面版：用 `-Dhotreload.autotest=1` 做进程内重载，新实例正常加载、不再出现 `mindustryX.InternalMods` 的 `Vars.modDirectory` 空指针。
 
 未验证：真实 Steam 会话里的游戏内地图/sector 恢复（Steam 版基础重载此前已在 160.8 实机确认）、多人/服务器和编辑器路径、带缺失依赖的 Mod 导入/下载流程的实际交互、不同操作系统、贴图实际替换、JS Mod 注册内容/贴图的实际替换（JS 脚本重新执行已实测）；按钮是程序化触发点击，没有做真实鼠标点击验证。旧 Mod 如果通过 `Time.run` / `Timer` 而不是 `Core.app.post` 在重载后继续投递任务，仍可能残留（当前只过滤 `Core.app.post` 路径）。

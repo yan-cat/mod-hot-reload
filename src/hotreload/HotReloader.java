@@ -919,7 +919,11 @@ public class HotReloader{
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException{
-            if(!name.startsWith("mindustry.")){
+            //MindustryX is a patched game build with its own classes in the same jar.
+            //Reload them together with mindustry.*; otherwise the new game's Mods.load
+            //resolves the old mindustryX classes, which still reference the old Vars
+            //whose static fields were just cleared (InternalMods.modDirectory NPE).
+            if(!name.startsWith("mindustry.") && !name.startsWith("mindustryX.")){
                 return super.loadClass(name, resolve);
             }
 
