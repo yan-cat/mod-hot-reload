@@ -61,7 +61,7 @@ public class TestGame extends Mod{
                 }
                 break;
             case WAIT_PAUSE:
-                if(frames >= 30){
+                if(frames >= Integer.getInteger("hotreload.testgame.pauseDelay", 30)){
                     String expected = Core.bundle.get("hotreload.reload", "Reload All Mods");
                     Element button = findButton(Vars.ui.paused.cont, expected);
                     if(button == null){
@@ -73,6 +73,7 @@ public class TestGame extends Mod{
                         button instanceof arc.scene.ui.Button ? ((arc.scene.ui.Button)button).isDisabled() : false,
                         button instanceof arc.scene.ui.Button ? ((arc.scene.ui.Button)button).isChecked() : false,
                         Vars.net.active(), Vars.state.isEditor(), Vars.state.isGame());
+                    Log.info("[hotreload-testgame] pause buttons: @", buttonSummary(Vars.ui.paused.cont));
                     Log.info("[hotreload-testgame] Clicking the pause menu reload button.");
                     button.fireClick();
                     stage = WAIT_RELOAD;
@@ -217,5 +218,15 @@ public class TestGame extends Mod{
             }
         }
         return false;
+    }
+
+    private String buttonSummary(arc.scene.Group group){
+        StringBuilder result = new StringBuilder();
+        for(Element element : group.getChildren()){
+            if(element instanceof TextButton){
+                result.append(((TextButton)element).getText()).append(':').append((int)element.y).append(' ');
+            }
+        }
+        return result.toString();
     }
 }
