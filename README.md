@@ -89,6 +89,16 @@ build/mod-hot-reload.jar
 
 把 jar 放进 Mindustry 的 `mods/` 目录并启用即可。
 
+## 发布
+
+仓库带有 `.github/workflows/release.yml`，需要手动触发：
+
+```bash
+gh workflow run release.yml -f game_version=160.8
+```
+
+流程会构建 `build/mod-hot-reload.jar`，然后按 `mod.hjson` 里的 `version` 创建同名 tag 的 GitHub Release，标题为 `Mod Hot Reload <version> [v<game_version>]`。正式发布前记得先递增 `mod.hjson` 的 `version`；否则浏览器更新检查不会认为有新版本。
+
 ## 测试
 
 Mod 内置调试参数：

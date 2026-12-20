@@ -1,0 +1,50 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      game_version:
+        description: Target Mindustry version in the release title
+        required: true
+        default: "160.8"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read mod metadata
+        id: meta
+        run: |
+          version="$(sed -nE 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p' mod.hjson)"
+          if [ -z "$version" ]; then
+            echo "Could not read version from mod.hjson" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build mod jar
+        run: ./scripts/build.sh
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          GAME_VERSION: ${{ inputs.game_version }}
+        run: |
+          gh release create "$TAG" build/mod-hot-reload.jar \
+            --title "Mod Hot Reload $VERSION [v$GAME_VERSION]" \
+            --notes "Automated release for mod-hot-reload $VERSION." \
+            --target "$GITHUB_SHA"
