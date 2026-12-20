@@ -1,0 +1,8 @@
+name: "hotreload-testdialog"
+displayName: "HotReload Test Dialog"
+author: "yancat"
+description: "Test helper that toggles a mod and closes the mods dialog."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testdialog.TestDialog"

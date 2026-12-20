@@ -1,0 +1,8 @@
+name: "hotreload-testmod"
+displayName: "HotReload Test Mod"
+author: "yancat"
+description: "Test mod for mod-hot-reload."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testmod.TestMod"

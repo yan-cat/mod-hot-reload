@@ -1,0 +1,9 @@
+name: "mod-hot-reload"
+displayName: "Mod Hot Reload"
+author: "yancat"
+description: "在主菜单的模组菜单里一键重新加载全部 Mod，无需退出游戏（实验性）。"
+version: "0.1.0"
+minGameVersion: "160.7"
+java: true
+hidden: true
+main: "hotreload.HotReloadMod"

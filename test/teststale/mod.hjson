@@ -1,0 +1,8 @@
+name: "hotreload-teststale"
+displayName: "HotReload Test Stale Task"
+author: "yancat"
+description: "Test helper that posts a callback from an old background thread after reload."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "teststale.TestStale"

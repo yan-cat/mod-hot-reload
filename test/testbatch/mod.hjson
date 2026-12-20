@@ -1,0 +1,8 @@
+name: "hotreload-testbatch"
+displayName: "HotReload Test Batch"
+author: "yancat"
+description: "Test helper that queues an old callback behind the reload callback."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testbatch.TestBatch"

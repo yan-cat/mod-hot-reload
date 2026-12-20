@@ -1,0 +1,5 @@
+# Build outputs and fetched Minecraft/Mindustry caches
+/build/
+/cache/
+/lib/
+*.log

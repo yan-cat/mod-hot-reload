@@ -1,0 +1,8 @@
+name: "hotreload-testbutton"
+displayName: "HotReload Test Button"
+author: "yancat"
+description: "Test helper that opens the mods dialog and clicks the reload button."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testbutton.TestButton"

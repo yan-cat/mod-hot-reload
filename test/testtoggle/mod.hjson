@@ -1,0 +1,8 @@
+name: "hotreload-testtoggle"
+displayName: "HotReload Test Toggle"
+author: "yancat"
+description: "Test helper that disables another test mod before reload."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testtoggle.TestToggle"

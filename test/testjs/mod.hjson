@@ -1,0 +1,6 @@
+name: "hotreload-testjs"
+displayName: "HotReload Test JS"
+author: "yancat"
+description: "Test JS mod for hot reload."
+version: "1.0.0"
+minGameVersion: "160.7"

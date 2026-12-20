@@ -1,0 +1,8 @@
+name: "hotreload-testinput"
+displayName: "HotReload Test Input"
+author: "yancat"
+description: "Test helper that logs input processors after load."
+version: "1.0.0"
+minGameVersion: "160.7"
+java: true
+main: "testinput.TestInput"
