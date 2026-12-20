@@ -67,6 +67,7 @@ public class HotReloader{
     private static final String RESUME_SAVE = "hotreload.resume.save";
     private static final String RESUME_PLANET = "hotreload.resume.planet";
     private static final String RESUME_SECTOR = "hotreload.resume.sector";
+    private static final String RESUME_ZOOM = "hotreload.resume.zoom";
 
     private static boolean reloading;
 
@@ -233,6 +234,9 @@ public class HotReloader{
             System.setProperty(RESUME_SAVE, file.absolutePath());
             Log.info("[hotreload] Saved map state for resume: @", file.absolutePath());
         }
+        if(Vars.renderer != null){
+            System.setProperty(RESUME_ZOOM, String.valueOf(Vars.renderer.getScale()));
+        }
         System.setProperty(RESUME_PENDING, "1");
     }
 
@@ -242,6 +246,7 @@ public class HotReloader{
         System.clearProperty(RESUME_SAVE);
         System.clearProperty(RESUME_PLANET);
         System.clearProperty(RESUME_SECTOR);
+        System.clearProperty(RESUME_ZOOM);
     }
 
     /** Called from the new game instance's Mod.init(). */
@@ -340,10 +345,27 @@ public class HotReloader{
                 if(loaded || frames > 1800){
                     finished = true;
                     Core.app.removeListener(this);
+                    if(loaded){
+                        restoreResumeZoom();
+                    }
                     finishResume(loaded);
                 }
             }
         });
+    }
+
+    private static void restoreResumeZoom(){
+        String value = System.getProperty(RESUME_ZOOM);
+        if(value == null) return;
+        try{
+            float zoom = Float.parseFloat(value);
+            if(Float.isFinite(zoom) && Vars.renderer != null){
+                Vars.renderer.setScale(zoom);
+                Log.info("[hotreload] Restored camera zoom @.", Vars.renderer.getScale());
+            }
+        }catch(Throwable t){
+            Log.err("[hotreload] Could not restore camera zoom.", t);
+        }
     }
 
     private static void finishResume(boolean success){
