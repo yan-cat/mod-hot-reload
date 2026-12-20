@@ -78,5 +78,6 @@
 - 上述两个游戏内测试都确认：恢复期间 `ReloadOverlay` 仍在游戏画面之上，地图恢复完成后重载画面已经移除；测试结束后没有残留游戏进程。
 - 主菜单模组对话框的重载流程做回归测试通过（按钮点击、连续重载、自动退出）。
 - MindustryX 2026.12.X39 单 jar 桌面版：用 `-Dhotreload.autotest=1` 做进程内重载，新实例正常加载、不再出现 `mindustryX.InternalMods` 的 `Vars.modDirectory` 空指针。
+- 在设置里存在 `player-data`（服务器玩家数据）的情况下重载：用临时测试 Mod 写入一条 `PlayerInfo` 后，原版 160.8 和 MDTX X39 均能完成重载，不再出现新旧 `Administration$PlayerInfo` 的 `ClassCastException`。
 
 未验证：真实 Steam 会话里的游戏内地图/sector 恢复（Steam 版基础重载此前已在 160.8 实机确认）、多人/服务器和编辑器路径、带缺失依赖的 Mod 导入/下载流程的实际交互、不同操作系统、贴图实际替换、JS Mod 注册内容/贴图的实际替换（JS 脚本重新执行已实测）；按钮是程序化触发点击，没有做真实鼠标点击验证。旧 Mod 如果通过 `Time.run` / `Timer` 而不是 `Core.app.post` 在重载后继续投递任务，仍可能残留（当前只过滤 `Core.app.post` 路径）。

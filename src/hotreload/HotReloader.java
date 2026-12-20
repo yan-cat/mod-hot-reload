@@ -368,6 +368,14 @@ public class HotReloader{
         }
     }
 
+    private static void installSettingsSerializer(ClassLoader newLoader) throws Exception{
+        Class<?> jsonIO = Class.forName("mindustry.io.JsonIO", true, newLoader);
+        Object json = jsonIO.getField("json").get(null);
+        if(json instanceof arc.util.serialization.Json){
+            Core.settings.setJson((arc.util.serialization.Json)json);
+        }
+    }
+
     private static void finishResume(boolean success){
         clearResumeState();
         if(success){
@@ -509,6 +517,12 @@ public class HotReloader{
         versionClass.getMethod("init").invoke(null);
         Field isSteamField = versionClass.getField("isSteam");
         boolean steamBuild = isSteamField.getBoolean(null);
+        //The new ClientLauncher constructs NetServer/Administration before Vars.loadSettings
+        //runs. At that moment Core.settings still points at the old generation's JsonIO, so
+        //class-tagged settings data (notably "player-data" containing PlayerInfo objects) is
+        //deserialized with the old game classloader and later fails a cast. Install the new
+        //generation's serializer before constructing the launcher.
+        installSettingsSerializer(newLoader);
 
         String oldNoDiscord = System.getProperty("nodiscord");
         System.setProperty("nodiscord", "true");
