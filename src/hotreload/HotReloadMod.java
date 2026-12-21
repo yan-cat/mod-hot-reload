@@ -7,13 +7,18 @@ import arc.scene.ui.layout.Cell;
 import mindustry.Vars;
 import mindustry.gen.Icon;
 import mindustry.mod.Mod;
+import mindustry.mod.ModListing;
+import mindustry.mod.Mods;
 
 public class HotReloadMod extends Mod{
     @Override
     public void init(){
+        localizeMetadata();
         if(Vars.headless || Vars.ui == null || Vars.ui.mods == null || Core.app == null || !Core.app.isDesktop()){
             return;
         }
+
+        Vars.ui.mods.shown(this::localizeBrowserListing);
 
         //The button lives in the main menu's mods dialog, right next to Back/Guide/Open Folder.
         Vars.ui.mods.buttons.button(Core.bundle.get("hotreload.reload", "Reload All Mods"), Icon.refresh, HotReloader::requestReload)
@@ -51,5 +56,30 @@ public class HotReloadMod extends Mod{
 
         HotReloader.scheduleResume();
         HotReloader.checkAutoTest();
+    }
+
+    private void localizeMetadata(){
+        if(Core.bundle == null || Vars.mods == null) return;
+        Mods.LoadedMod self = Vars.mods.getMod(HotReloadMod.class);
+        if(self != null && self.meta != null){
+            self.meta.displayName = localized("hotreload.mod.name", self.meta.displayName);
+            self.meta.description = localized("hotreload.mod.description", self.meta.description);
+        }
+    }
+
+    private void localizeBrowserListing(){
+        if(Vars.ui == null || Vars.ui.mods == null || Vars.ui.mods.browser == null) return;
+        Vars.ui.mods.browser.getModList(list -> {
+            for(ModListing mod : list){
+                if("mod-hot-reload".equalsIgnoreCase(mod.internalName)){
+                    mod.name = localized("hotreload.mod.name", mod.name);
+                    mod.description = localized("hotreload.mod.description", mod.description);
+                }
+            }
+        });
+    }
+
+    private String localized(String key, String fallback){
+        return Core.bundle != null && Core.bundle.has(key) ? Core.bundle.get(key) : fallback;
     }
 }
