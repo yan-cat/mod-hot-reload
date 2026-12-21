@@ -416,6 +416,10 @@ public class HotReloader{
 
         arc.Application actualApp = unwrapApplication(Core.app);
         ClassLoader oldGameLoader = Vars.class.getClassLoader();
+        ClassLoader sharedLoader = arc.Core.class.getClassLoader();
+        if(sharedLoader == null){
+            sharedLoader = ClassLoader.getSystemClassLoader();
+        }
         Seq<arc.ApplicationListener> listeners = actualApp.getListeners();
 
         Object oldLauncher = null;
@@ -469,6 +473,10 @@ public class HotReloader{
         //Give mods and game modules their normal dispose notification.
         for(int i = listeners.size - 1; i >= 0; i--){
             arc.ApplicationListener listener = listeners.get(i);
+            //Arc's own listeners (audio, timer, SDL text input, ...) belong to the window and
+            //shared Arc layer, not to the old game instance. They must stay registered; otherwise
+            //their lifecycle callbacks disappear after the first reload.
+            if(!isOldGenerationListener(listener, oldGameLoader, sharedLoader)) continue;
             try{
                 if(listener != null) listener.dispose();
             }catch(Throwable t){
@@ -524,10 +532,6 @@ public class HotReloader{
         //loader on every distribution. Use the loader that actually defined the current game's
         //Arc classes, otherwise the new game would get a second arc.ApplicationListener type and
         //a second steamworks native wrapper.
-        ClassLoader sharedLoader = arc.Core.class.getClassLoader();
-        if(sharedLoader == null){
-            sharedLoader = ClassLoader.getSystemClassLoader();
-        }
         ClassLoader newLoader = new GameClassLoader(gameUrls(oldGameLoader), sharedLoader);
         //Rhino resolves Packages.mindustry.* through the thread context class loader when its
         //Context has no explicit application loader. Without this, JS mods keep seeing the old
@@ -574,8 +578,15 @@ public class HotReloader{
             attachSteam(newLoader, newLauncher, launcherClass, args, steamPreserved);
         }
 
+        Seq<arc.ApplicationListener> persistentListeners = new Seq<>();
+        for(arc.ApplicationListener listener : listeners){
+            if(listener != null && !isOldGenerationListener(listener, oldGameLoader, sharedLoader)){
+                persistentListeners.add(listener);
+            }
+        }
         listeners.clear();
         listeners.add((arc.ApplicationListener)newLauncher);
+        listeners.addAll(persistentListeners);
 
         Log.info("[hotreload] Starting a new game instance...");
         launcherClass.getMethod("init").invoke(newLauncher);
@@ -647,6 +658,37 @@ public class HotReloader{
             Log.err("[hotreload] Could not unwrap the application proxy.", t);
         }
         return app;
+    }
+
+    /**
+     * Whether the listener belongs to the old game/mod generation and must be disposed and
+     * removed. Arc's shared listeners (audio, SDL text input, timer) live in the shared Arc
+     * class loader and must survive the swap; on the first reload the old game classes also
+     * live there, so package names are the only way to distinguish the two.
+     */
+    private static boolean isOldGenerationListener(arc.ApplicationListener listener, ClassLoader oldGameLoader, ClassLoader sharedLoader){
+        if(listener == null) return false;
+        ClassLoader loader = listener.getClass().getClassLoader();
+        if(loader == null) return false;
+
+        if(loader == sharedLoader){
+            if(oldGameLoader == sharedLoader){
+                String name = listener.getClass().getName();
+                return name.startsWith("mindustry.") || name.startsWith("mindustryX.");
+            }
+            return false;
+        }
+
+        //On later reloads the game and mods use child loaders of the shared Arc layer.
+        return isDescendantOf(loader, oldGameLoader) || isDescendantOf(loader, sharedLoader);
+    }
+
+    private static boolean isDescendantOf(ClassLoader loader, ClassLoader ancestor){
+        if(loader == null || ancestor == null) return false;
+        for(ClassLoader parent = loader; parent != null; parent = parent.getParent()){
+            if(parent == ancestor) return true;
+        }
+        return false;
     }
 
     private static void installOrUpdateApplicationProxy(arc.Application app, ClassLoader sharedLoader, ClassLoader currentGameLoader){
