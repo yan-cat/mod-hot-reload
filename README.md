@@ -1,7 +1,5 @@
 # Mod Hot Reload
 
-![Mod Hot Reload icon](icon.png)
-
 在不退出游戏进程的情况下重新加载 Mindustry 的全部 Mod。主菜单的「模组」对话框和本地单人游戏的暂停菜单里都有一个「重载全部 Mod」按钮；在游戏内重载前会先保存当前状态，重载完成后自动读档回到地图。
 
 > 这是实验性功能。它通过替换整个游戏类加载器来重建 `mindustry.*` 的静态状态，依赖未公开的游戏内部实现，游戏版本升级后可能需要调整。
@@ -194,7 +192,6 @@ Mod 内置调试参数：
 - Steam 分发版把游戏类放在独立 `URLClassLoader` 的测试环境里，修复共享层父加载器后可正常重载。
 - MindustryX 2026.12.X39 单 jar 桌面版：重载后不再因 `InternalMods` 的 `Vars.modDirectory` 空指针崩溃。
 - 设置中存在 `player-data` 时（用临时测试 Mod 写入 `PlayerInfo`）：Mindustry 160.8 和 MindustryX X39 都能完成重载，不再出现新旧 `Administration$PlayerInfo` 的 `ClassCastException`。
-- `icon.png` 已打包进 Mod jar，并由游戏成功加载；图标来自本次提供的设计稿。
 - 用临时测试 Mod 验证了接口：主菜单和游戏内调用 `requestReload(this, data)` 后，新实例的 `ReloadCallback` 都收到原始数据和 `success=true`；游戏内回调等待存档恢复完成后才触发。
 
 完整测试记录和测试 Mod 的断言可在仓库的 `test/` 与提交历史中查看。
