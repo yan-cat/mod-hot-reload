@@ -148,6 +148,7 @@ Mod 内置调试参数：
 
 ## 作者与致谢
 
+- **作者**：DeepSeek x yancat
 - **需求、功能设计、实现思路和测试方向**：yan-cat
-- **代码实现**：AI 编码助手（DeepSeek Harness）
-- 这个项目的想法由 yan-cat 提出，所有代码由 AI 编码助手按照这些思路编写。
+- **代码实现**：DeepSeek
+- 这个项目的想法由 yan-cat 提出，全部代码由 DeepSeek 按照这些思路编写。
