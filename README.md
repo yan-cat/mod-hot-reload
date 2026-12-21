@@ -1,5 +1,7 @@
 # Mod Hot Reload
 
+![Mod Hot Reload icon](icon.png)
+
 在不退出游戏进程的情况下重新加载 Mindustry 的全部 Mod。主菜单的「模组」对话框和本地单人游戏的暂停菜单里都有一个「重载全部 Mod」按钮；在游戏内重载前会先保存当前状态，重载完成后自动读档回到地图。
 
 > 这是实验性功能。它通过替换整个游戏类加载器来重建 `mindustry.*` 的静态状态，依赖未公开的游戏内部实现，游戏版本升级后可能需要调整。
@@ -10,6 +12,7 @@
 - **游戏内重载**：本地单人游戏中按 ESC 打开暂停菜单，点位于「保存退出」上方的「重载全部 Mod」。重载完成后自动恢复地图、玩家位置和相机缩放。
 - **存档恢复**：星球战役恢复当前 sector 和玩家坐标；普通地图恢复完整地图状态、玩家坐标、单位和建筑。
 - **重载画面**：显示实时进度、当前加载步骤和实时日志；游戏内保存/恢复期间也保持显示，直到地图恢复完成才移除。
+- **其他 Mod 接口**：Java Mod 可以主动请求重载，并在新实例中通过回调收到数据和是否成功。
 - **仍是纯客户端 Mod**：`mod.hjson` 设置了 `hidden: true`，不会触发服务器的 Mod 同步检查；因此也不注册新内容。
 
 ## 使用
@@ -39,6 +42,54 @@
 - 战役 sector：重载前用原版 `saveSector` 保存当前 sector，重载后按星球名和 sector id 定位并调用 `playSector`。
 - 相机缩放：读取 `Vars.renderer.getScale()` 保存，地图恢复完成后用 `setScale()` 写回。
 - 单独地图的恢复存档不会出现在「载入游戏」列表里；继续玩时原版的自动存档仍会写入这个临时槽。需要长期保留请手动存档。
+
+## 给其他 Mod 的接口
+
+本 Mod 提供“请求重载，然后在新实例里回调”的接口。调用方需要在 `mod.hjson` 中声明依赖：
+
+```hjson
+dependencies: ["mod-hot-reload"]
+```
+
+编译时把本 Mod 的 jar 加入 classpath（Gradle 中用 `compileOnly`）。主类实现 `hotreload.ReloadCallback`：
+
+```java
+package amod;
+
+import arc.Core;
+import arc.Events;
+import arc.util.Log;
+import hotreload.HotReloadAPI;
+import hotreload.ReloadCallback;
+import mindustry.mod.Mod;
+
+public class Amod extends Mod implements ReloadCallback{
+    @Override
+    public void init(){
+        // 不要在每次载入都无条件请求，否则每次重载后又会触发下一次重载。
+        Events.on(mindustry.game.EventType.ClientLoadEvent.class, e -> Core.app.post(() -> {
+            if(needReload()){
+                boolean accepted = HotReloadAPI.requestReload(this, "abc");
+                Log.info("reload requested: @", accepted);
+            }
+        }));
+    }
+
+    @Override
+    public void onModsReloaded(String data, boolean success){
+        Log.info("reload finished: @ @", data, success);
+    }
+}
+```
+
+说明：
+
+- `HotReloadAPI.requestReload(this, data)` 通知调用方自己；`requestReload("internal-mod-name", data)` 通知指定的 Mod。
+- 返回 `false` 表示当前无法重载（联机、编辑器、非桌面版，或已经有一次重载在进行）。
+- 回调在**新游戏实例**里执行。主菜单重载在新实例加载完成后回调；游戏内重载在存档恢复完成后回调，`success` 表示恢复是否成功。
+- 回调目标必须是 Java Mod 的主类，并实现 `ReloadCallback`。`data` 可以是任意字符串。
+- 建议在 `ClientLoadEvent` 或之后的时机触发，不要把旧实例里的对象引用留到回调里使用。
+- 如果一次重载被多个 Mod 请求，所有回调会在同一次重载后依次执行。新建实例前就失败的重载不会执行回调。
 
 ## 原理简述
 
@@ -143,6 +194,8 @@ Mod 内置调试参数：
 - Steam 分发版把游戏类放在独立 `URLClassLoader` 的测试环境里，修复共享层父加载器后可正常重载。
 - MindustryX 2026.12.X39 单 jar 桌面版：重载后不再因 `InternalMods` 的 `Vars.modDirectory` 空指针崩溃。
 - 设置中存在 `player-data` 时（用临时测试 Mod 写入 `PlayerInfo`）：Mindustry 160.8 和 MindustryX X39 都能完成重载，不再出现新旧 `Administration$PlayerInfo` 的 `ClassCastException`。
+- `icon.png` 已打包进 Mod jar，并由游戏成功加载；图标来自本次提供的设计稿。
+- 用临时测试 Mod 验证了接口：主菜单和游戏内调用 `requestReload(this, data)` 后，新实例的 `ReloadCallback` 都收到原始数据和 `success=true`；游戏内回调等待存档恢复完成后才触发。
 
 完整测试记录和测试 Mod 的断言可在仓库的 `test/` 与提交历史中查看。
 

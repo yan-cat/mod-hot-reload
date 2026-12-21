@@ -55,6 +55,7 @@ public class HotReloadMod extends Mod{
         }
 
         HotReloader.scheduleResume();
+        HotReloadAPI.scheduleCallbacks();
         HotReloader.checkAutoTest();
     }
 

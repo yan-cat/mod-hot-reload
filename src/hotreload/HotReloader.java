@@ -197,6 +197,7 @@ public class HotReloader{
                 reload();
             }catch(Throwable t){
                 reloading = false;
+                HotReloadAPI.clearPendingRequests();
                 Log.err("[hotreload] Failed to reload mods.", t);
                 try{
                     if(Vars.ui != null){
@@ -211,6 +212,13 @@ public class HotReloader{
     private static boolean canReloadInGame(){
         return Vars.state != null && Vars.state.isGame() && !Vars.state.isEditor()
             && (Vars.net == null || !Vars.net.active());
+    }
+
+    /** Whether a mod-api reload request can be queued and started now. */
+    static boolean canReloadNow(){
+        return Core.app != null && !Vars.headless && Core.app.isDesktop()
+            && Vars.state != null && (Vars.state.isMenu() || canReloadInGame())
+            && !reloading;
     }
 
     private static void prepareResumeState(boolean inMenu){
@@ -253,6 +261,10 @@ public class HotReloader{
     public static void scheduleResume(){
         if(!"1".equals(System.getProperty(RESUME_PENDING))) return;
         Events.on(mindustry.game.EventType.ClientLoadEvent.class, e -> Core.app.post(HotReloader::resumeGame));
+    }
+
+    static boolean isResumePending(){
+        return "1".equals(System.getProperty(RESUME_PENDING));
     }
 
     private static void resumeGame(){
@@ -389,6 +401,7 @@ public class HotReloader{
             }catch(Throwable ignored){
             }
         }
+        HotReloadAPI.dispatchPending(success);
     }
 
     private static void reload() throws Exception{
@@ -418,6 +431,16 @@ public class HotReloader{
         }
 
         String[] args = readArgs(oldLauncher);
+        //A mod may request a reload from ClientLoadEvent, before the regular finishLaunch()
+        //callback deletes this marker. Otherwise the new game instance sees it as a failed
+        //launch and skips all mod loading.
+        try{
+            if(Vars.launchIDFile != null && Vars.launchIDFile.exists()){
+                Vars.launchIDFile.delete();
+            }
+        }catch(Throwable t){
+            Log.warn("[hotreload] Could not remove the previous launch marker.", t);
+        }
         boolean inMenu = Vars.state.isMenu();
         prepareResumeState(inMenu);
         //The new game instance reloads settings from disk, so persist toggles made in the
