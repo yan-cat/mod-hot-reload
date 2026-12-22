@@ -27,6 +27,9 @@ javac --release 8 -encoding UTF-8 -cp "$CLASSES" -d "$OUT" "${SOURCES[@]}"
 
 cp "$ROOT/mod.hjson" "$OUT/"
 cp -r "$ROOT/bundles" "$OUT/"
+if [ -f "$ROOT/icon.png" ]; then
+    cp "$ROOT/icon.png" "$OUT/"
+fi
 
 (cd "$OUT" && jar cf "$JAR" .)
 echo "Built $JAR"
