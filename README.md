@@ -107,7 +107,7 @@ public class Amod extends Mod implements ReloadCallback{
 
 ## 兼容性
 
-- **Mindustry**：当前主要验证版本是 **160.8** 桌面版；`mod.hjson` 的 `minGameVersion` 目前仍为 160.7。
+- **Mindustry**：当前主要验证版本是 **160.8 / 160.9** 桌面版；`mod.hjson` 的 `minGameVersion` 目前仍为 160.7。
 - **Steam**：保留旧 Steam 会话，跳过新 launcher 的 `SteamAPI.restartAppIfNecessary()`，再用 `initSteam` 挂回新实例。160.8 实机确认过基础重载。
 - **MindustryX**：只处理了单 jar 桌面版的启动崩溃兼容，`mindustry.*` 与 `mindustryX.*` 会一起重新加载。MindustryX Loader 版不支持；MindustryX 自身功能在重载后是否完全正常未做完整验证。
 - **JS Mod**：脚本会在新实例中重新执行；没有单独验证脚本注册内容或贴图替换。
@@ -177,7 +177,7 @@ Mod 内置调试参数：
 
 ## 已验证
 
-当前主要验证环境：Linux + Xvfb + 软件 OpenGL（llvmpipe），隔离 `XDG_DATA_HOME`，Mindustry **160.8**。
+当前主要验证环境：Linux + Xvfb + 软件 OpenGL（llvmpipe），隔离 `XDG_DATA_HOME`，Mindustry **160.8 / 160.9**。
 
 - 主菜单和暂停菜单的按钮都能完成重载；重载后按钮仍存在并可再次触发。
 - 连续多次重载成功，旧 Mod 收到 `DisposeEvent`，新实例重新扫描 `mods/`。
@@ -192,6 +192,7 @@ Mod 内置调试参数：
 - Steam 分发版把游戏类放在独立 `URLClassLoader` 的测试环境里，修复共享层父加载器后可正常重载。
 - MindustryX 2026.12.X39 单 jar 桌面版：重载后不再因 `InternalMods` 的 `Vars.modDirectory` 空指针崩溃。
 - 设置中存在 `player-data` 时（用临时测试 Mod 写入 `PlayerInfo`）：Mindustry 160.8 和 MindustryX X39 都能完成重载，不再出现新旧 `Administration$PlayerInfo` 的 `ClassCastException`。
+- 160.9 桌面版主菜单重载和共享 Arc 状态检查通过；连续重载不会在设置里重复添加键位条目（包括 Mod 新增的键位）。
 - 用临时测试 Mod 验证了接口：主菜单和游戏内调用 `requestReload(this, data)` 后，新实例的 `ReloadCallback` 都收到原始数据和 `success=true`；游戏内回调等待存档恢复完成后才触发。
 
 完整测试记录和测试 Mod 的断言可在仓库的 `test/` 与提交历史中查看。

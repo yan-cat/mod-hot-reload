@@ -518,6 +518,14 @@ public class HotReloader{
         //Shared Arc state that survives the game class loader swap.
         Events.clear();
         Time.clear();
+        //Binding's static initializer registers every keybind into Arc's shared
+        //KeyBind.all sequence. Without clearing it, each reload appends another copy
+        //of all bindings to the settings keybind list.
+        try{
+            arc.input.KeyBind.all.clear();
+        }catch(Throwable t){
+            Log.err("[hotreload] Error clearing keybinds.", t);
+        }
         try{
             Timer.instance().clear();
         }catch(Throwable t){
